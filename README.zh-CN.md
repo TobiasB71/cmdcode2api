@@ -343,7 +343,7 @@ deepseek-ai/deepseek-v4-flash       ✗ provider 前缀错误
 4. 请求体 `prompt_cache_key` 字段
 5. `(model, system, 首条 user 消息)` 的确定性哈希
 
-值为 UUID 时小写后直接透传；其他值会哈希成稳定的 UUID，因此相同的请求头值总是对应同一个会话 ID。Web 工具（`/v1/web-search`、`/v1/web-fetch`）使用相同的请求头顺序，仅以 `x-session-id` 发送；没有匹配的请求头时每次调用生成新的随机 UUID。
+值为 UUID 时小写后直接透传；其他值会哈希成稳定的 UUID，因此相同的请求头值总是对应同一个会话 ID。Web 工具（`/v1/web-search`、`/v1/web-fetch`）使用相同的请求头顺序，仅以 `x-session-id` 发送；没有匹配的请求头时每次调用生成新的随机 UUID。开启该选项后，`agent_session_headers` 中的自定义名称也会加入 CORS 的 `Access-Control-Allow-Headers` 列表，浏览器 Agent 可以通过预检请求。
 
 ```bash
 curl http://localhost:11434/v1/chat/completions \

@@ -343,7 +343,7 @@ Precedence for chat requests:
 4. `prompt_cache_key` body field
 5. Deterministic hash of `(model, system, first user message)`
 
-A UUID value is passed through lowercased; any other value is hashed to a stable UUID, so the same header value always maps to the same session ID. Web tools (`/v1/web-search`, `/v1/web-fetch`) use the same header order and send the result only as `x-session-id`; without a header they get a fresh random UUID per call.
+A UUID value is passed through lowercased; any other value is hashed to a stable UUID, so the same header value always maps to the same session ID. Web tools (`/v1/web-search`, `/v1/web-fetch`) use the same header order and send the result only as `x-session-id`; without a header they get a fresh random UUID per call. While the option is enabled, custom names from `agent_session_headers` are also added to the CORS `Access-Control-Allow-Headers` list so browser agents pass the preflight.
 
 ```bash
 curl http://localhost:11434/v1/chat/completions \

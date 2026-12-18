@@ -211,6 +211,55 @@ func TestCorsMiddlewareDisabledInNoAuthMode(t *testing.T) {
 	}
 }
 
+func TestCorsMiddlewareCustomAgentSessionHeaders(t *testing.T) {
+	cfg := &Config{AgentSessionHeaders: []string{"X-My-Agent-Session", "x-conversation-id", "X-Bad,Comma", "X-Bad\nNewline"}}
+	handler := corsMiddlewareWithConfig(cfg)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	preflight := func() (int, string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodOptions, "/v1/chat/completions", nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code, rec.Header().Get("Access-Control-Allow-Headers")
+	}
+
+	// Disabled: custom names are not allowed, built-in names still are.
+	code, allow := preflight()
+	if code != http.StatusNoContent {
+		t.Fatalf("OPTIONS status = %d, want 204", code)
+	}
+	if strings.Contains(allow, "X-My-Agent-Session") {
+		t.Fatalf("Allow-Headers = %q, must not include custom header while passthrough is disabled", allow)
+	}
+	if !strings.Contains(allow, "X-Session-Id") {
+		t.Fatalf("Allow-Headers = %q, want X-Session-Id", allow)
+	}
+
+	// Enabled: custom name is allowed and duplicates are dropped.
+	cfg.SetPassthruAgentSessions(true)
+	code, allow = preflight()
+	if code != http.StatusNoContent {
+		t.Fatalf("OPTIONS status = %d, want 204", code)
+	}
+	if !strings.Contains(allow, "X-My-Agent-Session") {
+		t.Fatalf("Allow-Headers = %q, want X-My-Agent-Session", allow)
+	}
+	if strings.Contains(allow, "X-Bad") || strings.ContainsAny(allow, "\r\n") {
+		t.Fatalf("Allow-Headers = %q, contains invalid header name", allow)
+	}
+	names := strings.Split(allow, ",")
+	seen := map[string]bool{}
+	for _, n := range names {
+		key := strings.ToLower(strings.TrimSpace(n))
+		if seen[key] {
+			t.Fatalf("duplicate header %q in Allow-Headers %q", n, allow)
+		}
+		seen[key] = true
+	}
+}
+
 func TestValidateNoAuthHost(t *testing.T) {
 	tests := []struct {
 		name    string

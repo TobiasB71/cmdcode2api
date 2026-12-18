@@ -201,11 +201,31 @@ func securityHeaders() func(http.Handler) http.Handler {
 	}
 }
 
+var baseCORSAllowHeaders = append(
+	[]string{"Content-Type", "Authorization", "X-Cmd-Zdr", "X-Cmd-Moat-Credits", "X-Session-Id"},
+	defaultAgentSessionHeaders...,
+)
+
 func corsMiddleware(next http.Handler) http.Handler {
 	return corsMiddlewareWithOptions(false)(next)
 }
 
 func corsMiddlewareWithOptions(noAuth bool) func(http.Handler) http.Handler {
+	return corsMiddlewareWithHeaderSource(noAuth, nil)
+}
+
+// corsMiddlewareWithConfig is corsMiddlewareWithOptions plus the custom
+// session headers from agent_session_headers while passthru_agent_sessions is
+// enabled. The list is read per request so admin changes apply without a
+// restart.
+func corsMiddlewareWithConfig(cfg *Config) func(http.Handler) http.Handler {
+	if cfg == nil {
+		return corsMiddlewareWithOptions(false)
+	}
+	return corsMiddlewareWithHeaderSource(cfg.AuthDisabled(), cfg.AgentSessionPassthroughHeaders)
+}
+
+func corsMiddlewareWithHeaderSource(noAuth bool, extraHeaders func() []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Avoid wildcard CORS while local auth is disabled so arbitrary
@@ -221,7 +241,11 @@ func corsMiddlewareWithOptions(noAuth bool) func(http.Handler) http.Handler {
 			}
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Cmd-Zdr, X-Cmd-Moat-Credits, X-Session-Id, "+strings.Join(defaultAgentSessionHeaders, ", "))
+			var extra []string
+			if extraHeaders != nil {
+				extra = extraHeaders()
+			}
+			w.Header().Set("Access-Control-Allow-Headers", corsAllowHeaders(extra))
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -229,6 +253,27 @@ func corsMiddlewareWithOptions(noAuth bool) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// corsAllowHeaders joins the fixed CORS allow-list with extra header names,
+// dropping blanks and case-insensitive duplicates.
+func corsAllowHeaders(extra []string) string {
+	headers := make([]string, 0, len(baseCORSAllowHeaders)+len(extra))
+	seen := make(map[string]bool, len(baseCORSAllowHeaders)+len(extra))
+	for _, name := range baseCORSAllowHeaders {
+		seen[strings.ToLower(name)] = true
+		headers = append(headers, name)
+	}
+	for _, name := range extra {
+		name = strings.TrimSpace(name)
+		key := strings.ToLower(name)
+		if name == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		headers = append(headers, name)
+	}
+	return strings.Join(headers, ", ")
 }
 
 func loggingMiddleware(next http.Handler) http.Handler {
@@ -289,7 +334,7 @@ func runServer(cc *CCClient, cfg *Config, usage *UsageTracker, ring *logRing) er
 	handler = authMiddleware(cfg, keys)(handler)
 	handler = securityHeaders()(handler)
 	handler = loggingMiddleware(handler)
-	handler = corsMiddlewareWithOptions(cfg.AuthDisabled())(handler)
+	handler = corsMiddlewareWithConfig(cfg)(handler)
 
 	addr := fmt.Sprintf("%s:%d", cfg.Host, cfg.Port)
 	srv := &http.Server{
