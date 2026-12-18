@@ -176,6 +176,7 @@ Use the local client key above as the Bearer token for your OpenAI client.
 	cc.SetZDRMode(cfg.ZDRMode())
 	cc.SetMoatCreditsMode(cfg.MoatCreditsMode())
 	cc.SetSessionIDDisabled(cfg.SessionIdentityDisabled())
+	cc.SetAgentSessionHeaders(cfg.AgentSessionPassthroughHeaders())
 	usage := loadUsage()
 
 	if primary := firstEnabledAccount(pool); primary != nil {

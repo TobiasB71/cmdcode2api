@@ -170,3 +170,46 @@ func TestNoAuthConfigYAMLAndRuntimeFlagsNotPersisted(t *testing.T) {
 		t.Fatalf("loaded NoAuth=%v AuthDisabled=%v, want false/false", loaded.NoAuth, loaded.AuthDisabled())
 	}
 }
+
+func TestAgentSessionPassthroughConfig(t *testing.T) {
+	var disabled Config
+	if got := disabled.AgentSessionPassthroughHeaders(); got != nil {
+		t.Fatalf("disabled passthrough headers = %v, want nil", got)
+	}
+
+	var loaded Config
+	yamlData := "passthru_agent_sessions: true\nagent_session_headers:\n  - X-My-Agent-Session\n  - x-conversation-id\n"
+	if err := yaml.Unmarshal([]byte(yamlData), &loaded); err != nil {
+		t.Fatalf("unmarshal error: %v", err)
+	}
+	if !loaded.PassthruAgentSessions {
+		t.Fatal("PassthruAgentSessions = false, want true")
+	}
+
+	got := loaded.AgentSessionPassthroughHeaders()
+	has := func(name string) bool {
+		for _, h := range got {
+			if strings.EqualFold(h, name) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, want := range []string{"session_id", "x-claude-code-session-id", "X-My-Agent-Session", "x-conversation-id"} {
+		if !has(want) {
+			t.Errorf("headers %v missing %q", got, want)
+		}
+	}
+	seen := map[string]bool{}
+	for _, h := range got {
+		key := strings.ToLower(h)
+		if seen[key] {
+			t.Errorf("duplicate header %q in %v", h, got)
+		}
+		seen[key] = true
+	}
+	// Defaults plus one extra unique custom header (x-conversation-id dedupes).
+	if len(got) != len(defaultAgentSessionHeaders)+1 {
+		t.Errorf("len(headers) = %d, want %d", len(got), len(defaultAgentSessionHeaders)+1)
+	}
+}

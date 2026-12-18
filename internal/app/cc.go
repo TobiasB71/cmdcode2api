@@ -29,12 +29,13 @@ type CCClient struct {
 	BaseURL string
 	Client  *http.Client
 
-	// baseURLMu guards BaseURL, zdr, moatCredits, and disableSessionID, which
-	// the admin API can update at runtime.
-	baseURLMu        sync.RWMutex
-	zdr              string
-	moatCredits      string
-	disableSessionID bool
+	// baseURLMu guards BaseURL, zdr, moatCredits, disableSessionID, and
+	// agentSessionHeaders, which the admin API or startup config can update.
+	baseURLMu           sync.RWMutex
+	zdr                 string
+	moatCredits         string
+	disableSessionID    bool
+	agentSessionHeaders []string
 }
 
 func NewCCClient(apiKey, baseURL string) *CCClient {
@@ -111,6 +112,29 @@ func (c *CCClient) SetSessionIDDisabled(disabled bool) {
 	c.baseURLMu.Lock()
 	defer c.baseURLMu.Unlock()
 	c.disableSessionID = disabled
+}
+
+// SetAgentSessionHeaders sets the extra session-id header names read from
+// agent clients. Pass nil to restore the X-Session-Id-only behavior.
+func (c *CCClient) SetAgentSessionHeaders(headers []string) {
+	c.baseURLMu.Lock()
+	defer c.baseURLMu.Unlock()
+	if len(headers) == 0 {
+		c.agentSessionHeaders = nil
+		return
+	}
+	c.agentSessionHeaders = append([]string(nil), headers...)
+}
+
+// AgentSessionPassthroughHeaders returns the extra session-id headers read
+// from agent clients, or nil when agent session passthrough is disabled.
+func (c *CCClient) AgentSessionPassthroughHeaders() []string {
+	c.baseURLMu.RLock()
+	defer c.baseURLMu.RUnlock()
+	if len(c.agentSessionHeaders) == 0 {
+		return nil
+	}
+	return append([]string(nil), c.agentSessionHeaders...)
 }
 
 const defaultCmdZdrValue = "1"

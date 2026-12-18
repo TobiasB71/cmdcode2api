@@ -221,7 +221,7 @@ func corsMiddlewareWithOptions(noAuth bool) func(http.Handler) http.Handler {
 			}
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Cmd-Zdr, X-Cmd-Moat-Credits, X-Session-Id")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Cmd-Zdr, X-Cmd-Moat-Credits, X-Session-Id, "+strings.Join(defaultAgentSessionHeaders, ", "))
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return

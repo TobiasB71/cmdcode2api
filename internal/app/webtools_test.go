@@ -397,3 +397,97 @@ func TestWebSearchPassthroughMoatCreditsHeader(t *testing.T) {
 		t.Fatalf("upstream X-Cmd-Moat-Credits = %q, want 1", gotMoat)
 	}
 }
+
+func TestWebToolsAgentSessionHeaderPassthrough(t *testing.T) {
+	const (
+		agentUUID   = "11111111-2222-4333-8444-555555555555"
+		sessionUUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+	)
+
+	endpoints := []struct {
+		name       string
+		path       string
+		body       string
+		newHandler func(*CCClient) http.HandlerFunc
+	}{
+		{"web-search", "/v1/web-search", `{"query":"golang"}`, handleWebSearch},
+		{"web-fetch", "/v1/web-fetch", `{"url":"https://example.com"}`, handleWebFetch},
+	}
+
+	cases := []struct {
+		name          string
+		cfg           *Config
+		headers       map[string]string
+		wantSessionID string // exact ID to expect; empty means any derived UUID
+		wantNot       string // ID that must not be used
+	}{
+		{
+			name:    "disabled ignores agent header",
+			cfg:     &Config{},
+			headers: map[string]string{"session_id": agentUUID},
+			wantNot: agentUUID,
+		},
+		{
+			name:          "disabled still uses X-Session-Id",
+			cfg:           &Config{},
+			headers:       map[string]string{"X-Session-Id": sessionUUID, "session_id": agentUUID},
+			wantSessionID: sessionUUID,
+		},
+		{
+			name:          "enabled uses agent header",
+			cfg:           &Config{PassthruAgentSessions: true},
+			headers:       map[string]string{"X-Claude-Code-Session-Id": strings.ToUpper(agentUUID)},
+			wantSessionID: agentUUID,
+		},
+		{
+			name:          "enabled X-Session-Id still wins",
+			cfg:           &Config{PassthruAgentSessions: true},
+			headers:       map[string]string{"X-Session-Id": sessionUUID, "session_id": agentUUID},
+			wantSessionID: sessionUUID,
+		},
+		{
+			name:          "enabled custom agent header",
+			cfg:           &Config{PassthruAgentSessions: true, AgentSessionHeaders: []string{"X-My-Agent-Session"}},
+			headers:       map[string]string{"X-My-Agent-Session": agentUUID},
+			wantSessionID: agentUUID,
+		},
+	}
+
+	for _, ep := range endpoints {
+		for _, tc := range cases {
+			t.Run(ep.name+"/"+tc.name, func(t *testing.T) {
+				var gotSession string
+				upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					gotSession = r.Header.Get("x-session-id")
+					w.WriteHeader(http.StatusOK)
+					_, _ = w.Write([]byte(`{}`))
+				}))
+				defer upstream.Close()
+
+				cc := NewCCClient("cc-key", upstream.URL)
+				// Same wiring as app.go at startup: the option comes from config.
+				cc.SetAgentSessionHeaders(tc.cfg.AgentSessionPassthroughHeaders())
+				handler := ep.newHandler(cc)
+				req := httptest.NewRequest(http.MethodPost, ep.path, strings.NewReader(ep.body))
+				for k, v := range tc.headers {
+					req.Header.Set(k, v)
+				}
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, req)
+
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status = %d, want 200; body=%s", rec.Code, rec.Body.String())
+				}
+				if !isUUID(gotSession) {
+					t.Fatalf("upstream x-session-id = %q, want valid UUID", gotSession)
+				}
+				if tc.wantSessionID != "" && gotSession != tc.wantSessionID {
+					t.Fatalf("upstream x-session-id = %q, want %q", gotSession, tc.wantSessionID)
+				}
+				if tc.wantNot != "" && gotSession == tc.wantNot {
+					t.Fatalf("upstream x-session-id = %q, must not use agent header while passthrough is disabled", gotSession)
+				}
+			})
+		}
+	}
+}

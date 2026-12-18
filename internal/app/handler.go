@@ -55,7 +55,7 @@ func handleChatCompletions(cc *CCClient, cfg *Config, usage *UsageTracker) http.
 		if moat := strings.TrimSpace(r.Header.Get("X-Cmd-Moat-Credits")); moat != "" {
 			ctx = withCmdMoatCredits(ctx, moat)
 		}
-		if sid := strings.TrimSpace(r.Header.Get("X-Session-Id")); sid != "" {
+		if sid := requestSessionID(r, cfg.AgentSessionPassthroughHeaders()); sid != "" {
 			ctx = withSessionID(ctx, sid)
 		}
 

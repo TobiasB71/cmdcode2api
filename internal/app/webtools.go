@@ -108,7 +108,7 @@ func handleWebTool(cc *CCClient, upstreamPath string, validate func([]byte) ([]b
 		if moat := strings.TrimSpace(r.Header.Get("X-Cmd-Moat-Credits")); moat != "" {
 			ctx = withCmdMoatCredits(ctx, moat)
 		}
-		if sid := strings.TrimSpace(r.Header.Get("X-Session-Id")); sid != "" {
+		if sid := requestSessionID(r, cc.AgentSessionPassthroughHeaders()); sid != "" {
 			ctx = withSessionID(ctx, sid)
 		}
 

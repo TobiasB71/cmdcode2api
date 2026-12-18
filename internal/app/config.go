@@ -130,8 +130,8 @@ type Config struct {
 	CommandCode struct {
 		// APIKey is the legacy single-account field. It is migrated into
 		// Accounts on load and cleared on save once accounts exist.
-		APIKey   string          `yaml:"api_key,omitempty"`
-		BaseURL  string          `yaml:"base_url,omitempty"`
+		APIKey      string          `yaml:"api_key,omitempty"`
+		BaseURL     string          `yaml:"base_url,omitempty"`
 		ZDR         string          `yaml:"zdr,omitempty"`
 		MoatCredits string          `yaml:"moat_credits,omitempty"`
 		Accounts    []AccountConfig `yaml:"accounts,omitempty"`
@@ -143,6 +143,14 @@ type Config struct {
 	// DisableSessionIdentity stops sending x-session-id and body.threadId to
 	// the upstream. Default false keeps the sticky conversation identity.
 	DisableSessionIdentity bool `yaml:"disable_session_identity,omitempty"`
+	// PassthruAgentSessions makes the gateway also accept session IDs from
+	// common agent headers (for example session_id or
+	// X-Claude-Code-Session-Id) when X-Session-Id is absent. Default false
+	// keeps the X-Session-Id-only behavior.
+	PassthruAgentSessions bool `yaml:"passthru_agent_sessions,omitempty"`
+	// AgentSessionHeaders adds extra session-id header names checked when
+	// PassthruAgentSessions is enabled.
+	AgentSessionHeaders []string `yaml:"agent_session_headers,omitempty"`
 	// NoAuth disables local client Bearer API key authentication on API routes
 	// (/v1/*). It does not affect /webui or /admin/* admin_password auth.
 	// When enabled, the server only binds to localhost or 127.0.0.1 unless
@@ -155,7 +163,8 @@ type Config struct {
 
 	// mu guards the fields that the admin API mutates while request handlers
 	// read them (ExcludeModels, ExposeModels, NewModelsDefault,
-	// DisableSessionIdentity, CommandCode.BaseURL, AdminPassword).
+	// DisableSessionIdentity, PassthruAgentSessions, AgentSessionHeaders,
+	// CommandCode.BaseURL, AdminPassword).
 	mu sync.RWMutex
 }
 
@@ -218,6 +227,53 @@ func (c *Config) SetSessionIdentityDisabled(disabled bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.DisableSessionIdentity = disabled
+}
+
+// SetPassthruAgentSessions toggles agent session header passthrough.
+func (c *Config) SetPassthruAgentSessions(enabled bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.PassthruAgentSessions = enabled
+}
+
+// PassthruAgentSessionsEnabled reports whether agent session header
+// passthrough is turned on.
+func (c *Config) PassthruAgentSessionsEnabled() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.PassthruAgentSessions
+}
+
+// AgentSessionPassthroughHeaders returns the session-id header names read in
+// addition to X-Session-Id. It returns nil when agent session passthrough is
+// disabled, so the default behavior stays X-Session-Id only.
+func (c *Config) AgentSessionPassthroughHeaders() []string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if !c.PassthruAgentSessions {
+		return nil
+	}
+	headers := make([]string, 0, len(defaultAgentSessionHeaders)+len(c.AgentSessionHeaders))
+	seen := make(map[string]bool, len(defaultAgentSessionHeaders)+len(c.AgentSessionHeaders))
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		key := strings.ToLower(name)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		headers = append(headers, name)
+	}
+	for _, name := range defaultAgentSessionHeaders {
+		add(name)
+	}
+	for _, name := range c.AgentSessionHeaders {
+		add(name)
+	}
+	return headers
 }
 
 // AuthDisabled reports whether local client Bearer authentication is disabled
