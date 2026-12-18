@@ -23,16 +23,17 @@ var defaultAgentSessionHeaders = []string{
 	"X-Thread-Id",
 }
 
-// requestSessionID returns the explicit session ID a client sent. X-Session-Id
+// requestSessionID returns the explicit session ID a client sent and the
+// header name it came from (empty when no header supplied one). X-Session-Id
 // always wins. Extra agent headers are checked in order only when provided.
-func requestSessionID(r *http.Request, agentHeaders []string) string {
-	if sid := strings.TrimSpace(r.Header.Get("X-Session-Id")); sid != "" {
-		return sid
+func requestSessionID(r *http.Request, agentHeaders []string) (sid, source string) {
+	if v := strings.TrimSpace(r.Header.Get("X-Session-Id")); v != "" {
+		return v, "X-Session-Id"
 	}
 	for _, name := range agentHeaders {
-		if sid := strings.TrimSpace(r.Header.Get(name)); sid != "" {
-			return sid
+		if v := strings.TrimSpace(r.Header.Get(name)); v != "" {
+			return v, name
 		}
 	}
-	return ""
+	return "", ""
 }

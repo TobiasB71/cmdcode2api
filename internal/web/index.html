@@ -1414,7 +1414,7 @@
                   <button type="button" data-val="false" data-i18n="set.agentSessionsOff">Off</button>
                   <button type="button" data-val="true" data-i18n="set.agentSessionsOn">On</button>
                 </div>
-                <div class="field-hint" data-i18n="set.agentSessionsHint">When enabled, the gateway also accepts session IDs from common agent headers such as session_id, X-Claude-Code-Session-Id, or x-conversation-id when X-Session-Id is absent. X-Session-Id always wins.</div>
+                <div class="field-hint" data-i18n="set.agentSessionsHint">When enabled, the gateway also accepts session IDs from common agent headers such as session_id, X-Claude-Code-Session-Id, or x-conversation-id when X-Session-Id is absent. X-Session-Id always wins. The value is sent upstream as X-Session-Id (and threadId for chat), not under the original header name.</div>
               </div>
             </div>
           </div>
@@ -1967,7 +1967,7 @@ const I18N = {
     "set.agentSessions": "Pass through agent session IDs",
     "set.agentSessionsOff": "Off",
     "set.agentSessionsOn": "On",
-    "set.agentSessionsHint": "When enabled, the gateway also accepts session IDs from common agent headers such as session_id, X-Claude-Code-Session-Id, or x-conversation-id when X-Session-Id is absent. X-Session-Id always wins.",
+    "set.agentSessionsHint": "When enabled, the gateway also accepts session IDs from common agent headers such as session_id, X-Claude-Code-Session-Id, or x-conversation-id when X-Session-Id is absent. X-Session-Id always wins. The value is sent upstream as X-Session-Id (and threadId for chat), not under the original header name.",
     "set.listenerTitle": "Service listener",
     "set.listenerDesc": "Requires a service restart to take effect.",
     "set.host": "Host",
@@ -2317,7 +2317,7 @@ const I18N = {
     "set.agentSessions": "透传 Agent 会话 ID",
     "set.agentSessionsOff": "关闭",
     "set.agentSessionsOn": "开启",
-    "set.agentSessionsHint": "开启后，当请求不带 X-Session-Id 时，网关也会从常见 Agent 请求头（如 session_id、X-Claude-Code-Session-Id、x-conversation-id）读取会话 ID。X-Session-Id 始终优先。",
+    "set.agentSessionsHint": "开启后，当请求不带 X-Session-Id 时，网关也会从常见 Agent 请求头（如 session_id、X-Claude-Code-Session-Id、x-conversation-id）读取会话 ID。X-Session-Id 始终优先。取到的值会以 X-Session-Id（聊天请求另含 threadId）发往上游，不会按原请求头名称转发。",
     "set.listenerTitle": "服务监听",
     "set.listenerDesc": "修改后需重启服务方可生效。",
     "set.host": "监听地址",

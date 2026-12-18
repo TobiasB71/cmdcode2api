@@ -333,6 +333,28 @@ deepseek-ai/deepseek-v4-flash       ✗ provider 前缀错误
 
 **会话粘滞与提示词缓存**：每个对话会派生一个稳定的 RFC 4122 UUID，同步写入上游请求头 `x-session-id` 与请求体 `threadId`，使同一多轮对话保持粘滞并提升 Prompt Cache 命中率，同时避免并发对话互相串台。优先级：`X-Session-Id` 请求头 → `prompt_cache_key` 请求体字段 → `(model, system, 首条 user 消息)` 确定性哈希。配置多账号时，同一会话会优先路由到同一个上游账号，仅在限流或报错时自动切换下一个健康账号。
 
+**Agent 会话请求头透传（可选）：** 设置 `passthru_agent_sessions: true` 后，不带 `X-Session-Id` 的请求也会从常见 Agent 请求头读取会话 ID。取到的值不会按原请求头名称转发，而是像 `X-Session-Id` 一样，以 `x-session-id`（聊天请求另含请求体 `threadId`）发往上游。
+
+聊天请求的优先级：
+
+1. `X-Session-Id` 请求头（始终优先）
+2. 按顺序检查的 Agent 请求头：`session_id`、`session-id`、`x-codex-session-id`、`x-claude-code-session-id`、`x-opencode-session`、`x-cursor-conversation-id`、`x-conversation-id`、`conversation_id`、`conversation-id`、`x-chat-id`、`x-thread-id`
+3. `agent_session_headers` 中的自定义名称
+4. 请求体 `prompt_cache_key` 字段
+5. `(model, system, 首条 user 消息)` 的确定性哈希
+
+值为 UUID 时小写后直接透传；其他值会哈希成稳定的 UUID，因此相同的请求头值总是对应同一个会话 ID。Web 工具（`/v1/web-search`、`/v1/web-fetch`）使用相同的请求头顺序，仅以 `x-session-id` 发送；没有匹配的请求头时每次调用生成新的随机 UUID。
+
+```bash
+curl http://localhost:11434/v1/chat/completions \
+  -H "Authorization: Bearer ccgw-..." \
+  -H "Content-Type: application/json" \
+  -H "session_id: my-agent-session-42" \
+  -d '{"model":"deepseek/deepseek-v4-flash","messages":[{"role":"user","content":"hello"}]}'
+```
+
+开启 `--debug` 后，每个请求会输出 `>> session source=<请求头名称>`，可以直接看到是哪个请求头提供了 ID。`derived` 表示聊天 ID 来自对话哈希，`generated` 表示 Web 工具调用生成了新的随机 UUID。
+
 **图片**：网关接受多种图片形态，并转换为 Command Code 图片块：
 
 - `{"type":"image_url","image_url":{"url":"data:image/...;base64,..."}}` —— 标准 OpenAI

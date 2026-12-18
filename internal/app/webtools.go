@@ -108,8 +108,15 @@ func handleWebTool(cc *CCClient, upstreamPath string, validate func([]byte) ([]b
 		if moat := strings.TrimSpace(r.Header.Get("X-Cmd-Moat-Credits")); moat != "" {
 			ctx = withCmdMoatCredits(ctx, moat)
 		}
-		if sid := requestSessionID(r, cc.AgentSessionPassthroughHeaders()); sid != "" {
+		sid, sessionSource := requestSessionID(r, cc.AgentSessionPassthroughHeaders())
+		if sid != "" {
 			ctx = withSessionID(ctx, sid)
+		}
+		if debugMode {
+			if sessionSource == "" {
+				sessionSource = "generated"
+			}
+			log.Printf("%s %s source=%s", colorize("[DEBUG]", ansiDim), colorize(">> session", ansiGreen), sanitizeLogField(sessionSource))
 		}
 
 		respBody, err := cc.sendWebTool(ctx, upstreamPath, payload)

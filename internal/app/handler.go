@@ -55,8 +55,15 @@ func handleChatCompletions(cc *CCClient, cfg *Config, usage *UsageTracker) http.
 		if moat := strings.TrimSpace(r.Header.Get("X-Cmd-Moat-Credits")); moat != "" {
 			ctx = withCmdMoatCredits(ctx, moat)
 		}
-		if sid := requestSessionID(r, cfg.AgentSessionPassthroughHeaders()); sid != "" {
+		sid, sessionSource := requestSessionID(r, cfg.AgentSessionPassthroughHeaders())
+		if sid != "" {
 			ctx = withSessionID(ctx, sid)
+		}
+		if cfg.Debug {
+			if sessionSource == "" {
+				sessionSource = "derived"
+			}
+			log.Printf("%s %s source=%s", colorize("[DEBUG]", ansiDim), colorize(">> session", ansiGreen), sanitizeLogField(sessionSource))
 		}
 
 		resp, acct, err := cc.Send(ctx, &req)

@@ -333,6 +333,28 @@ deepseek-ai/deepseek-v4-flash       ✗ wrong provider prefix
 
 **Session affinity & prompt caching:** Each conversation derives a stable RFC 4122 UUID sent in `x-session-id` and `threadId` so multi-turn requests stick to the same upstream cache affinity without colliding across unrelated conversations. Precedence: `X-Session-Id` header → `prompt_cache_key` body field → deterministic hash of `(model, system, first user message)`. With multiple upstream accounts configured, requests prefer the same account for the same session ID and automatically fail over to the next healthy account on rate limits or errors.
 
+**Agent session header passthrough (optional):** With `passthru_agent_sessions: true`, requests without `X-Session-Id` also read the session ID from common agent headers. The value is never forwarded under the original header name; it is sent upstream as `x-session-id` (and `threadId` in the chat body), exactly like an `X-Session-Id` value.
+
+Precedence for chat requests:
+
+1. `X-Session-Id` header (always wins)
+2. Agent headers, in this order: `session_id`, `session-id`, `x-codex-session-id`, `x-claude-code-session-id`, `x-opencode-session`, `x-cursor-conversation-id`, `x-conversation-id`, `conversation_id`, `conversation-id`, `x-chat-id`, `x-thread-id`
+3. Extra names from `agent_session_headers`
+4. `prompt_cache_key` body field
+5. Deterministic hash of `(model, system, first user message)`
+
+A UUID value is passed through lowercased; any other value is hashed to a stable UUID, so the same header value always maps to the same session ID. Web tools (`/v1/web-search`, `/v1/web-fetch`) use the same header order and send the result only as `x-session-id`; without a header they get a fresh random UUID per call.
+
+```bash
+curl http://localhost:11434/v1/chat/completions \
+  -H "Authorization: Bearer ccgw-..." \
+  -H "Content-Type: application/json" \
+  -H "session_id: my-agent-session-42" \
+  -d '{"model":"deepseek/deepseek-v4-flash","messages":[{"role":"user","content":"hello"}]}'
+```
+
+With `--debug`, each request logs `>> session source=<header name>` so you can see which header supplied the ID. The value `derived` means the chat ID came from the conversation hash, and `generated` means a web-tool call got a fresh random UUID.
+
 **Images:** the gateway accepts several image shapes and converts them to Command Code image blocks:
 
 - `{"type":"image_url","image_url":{"url":"data:image/...;base64,..."}}` — standard OpenAI
