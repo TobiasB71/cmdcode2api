@@ -775,6 +775,7 @@ func adminSettingsFrom(cfg *Config) adminSettings {
 		ZDR:                    cfg.ZDRMode(),
 		MoatCredits:            cfg.MoatCreditsMode(),
 		DisableSessionIdentity: cfg.SessionIdentityDisabled(),
+		PassthruAgentSessions:  cfg.PassthruAgentSessionsEnabled(),
 		Host:                   cfg.Host,
 		Port:                   cfg.Port,
 		WebUI:                  cfg.WebUIEnabled(),
@@ -789,6 +790,7 @@ type adminSettings struct {
 	ZDR                    string   `json:"zdr"`
 	MoatCredits            string   `json:"moat_credits"`
 	DisableSessionIdentity bool     `json:"disable_session_identity"`
+	PassthruAgentSessions  bool     `json:"passthru_agent_sessions"`
 	Host                   string   `json:"host"`
 	Port                   int      `json:"port"`
 	WebUI                  bool     `json:"webui"`
@@ -802,6 +804,7 @@ type adminSettingsUpdate struct {
 	ZDR                    *string   `json:"zdr"`
 	MoatCredits            *string   `json:"moat_credits"`
 	DisableSessionIdentity *bool     `json:"disable_session_identity"`
+	PassthruAgentSessions  *bool     `json:"passthru_agent_sessions"`
 	Host                   *string   `json:"host"`
 	Port                   *int      `json:"port"`
 	WebUI                  *bool     `json:"webui"`
@@ -874,6 +877,10 @@ func handleAdminSettingsPut(cfg *Config, cc *CCClient, pool *AccountPool) http.H
 		if body.DisableSessionIdentity != nil {
 			cfg.SetSessionIdentityDisabled(*body.DisableSessionIdentity)
 			cc.SetSessionIDDisabled(*body.DisableSessionIdentity)
+		}
+		if body.PassthruAgentSessions != nil {
+			cfg.SetPassthruAgentSessions(*body.PassthruAgentSessions)
+			cc.SetAgentSessionHeaders(cfg.AgentSessionPassthroughHeaders())
 		}
 		if body.AdminPassword != nil {
 			password := strings.TrimSpace(*body.AdminPassword)

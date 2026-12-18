@@ -134,6 +134,7 @@ api_keys:
 admin_password: kR7vBn2xQm9T
 webui: true
 disable_session_identity: false
+passthru_agent_sessions: false
 no_auth: false
 commandcode:
   base_url: https://api.commandcode.ai
@@ -159,6 +160,8 @@ Fields:
 - `admin_password` — password for the WebUI admin API. Generated on first start when empty and printed once.
 - `webui` — set to `false` to disable serving the embedded WebUI and admin API entirely.
 - `disable_session_identity` — when `true`, upstream requests omit `X-Session-Id` and the body `threadId` (generation and web-tool calls). Defaults to `false`. Per issue #21 reports and maintainer testing, disabling it may improve TPS on some routes, but may make requests easier to identify; cache hits are then decided by the upstream.
+- `passthru_agent_sessions` — when `true`, the gateway also accepts session IDs from common agent headers when `X-Session-Id` is absent. The default off keeps `X-Session-Id` as the only input header. Built-in names: `session_id` (Codex CLI), `session-id`, `x-codex-session-id`, `x-claude-code-session-id`, `x-opencode-session`, `x-cursor-conversation-id`, `x-conversation-id`, `conversation_id`, `conversation-id`, `x-chat-id`, `x-thread-id`. `X-Session-Id` always wins, and the value is handled like an `X-Session-Id` value (UUID passed through, other values hashed). Can also be switched in the WebUI Settings tab; changes apply immediately.
+- `agent_session_headers` — list of extra header names checked after `X-Session-Id` when `passthru_agent_sessions` is `true`. Defaults to empty.
 - `no_auth` — when `true`, disables local client Bearer API key authentication on API routes (`/v1/*`). Defaults to `false`. It does **not** affect `/webui` or `/admin/*` (`admin_password` is still required). While active, the server refuses to bind hosts other than `localhost` and `127.0.0.1` unless `--allow-remote-no-auth` is also passed at startup (note the Docker image defaults to `CMD ["--host", "0.0.0.0"]`), wildcard CORS headers (`Access-Control-Allow-Origin: *`) are disabled, and Bearer lookup is skipped even when a key is sent (individual API key `LastUsedAt`/usage are not updated; instead, calls are tracked under `client_keys["no-auth"]` and shown in the WebUI Keys tab once data exists).
 - `commandcode.accounts` — list of Command Code credentials. Requests rotate across enabled accounts (see below). The legacy single-key field `commandcode.api_key` is still accepted and migrated to a one-entry list on load.
 - `commandcode.base_url` — Command Code API base URL.

@@ -1408,6 +1408,14 @@
                 </div>
                 <div class="field-hint" data-i18n="set.sessionIdentityHint">When enabled, requests no longer send X-Session-Id or threadId. According to issue #21 reports and maintainer testing, disabling session identity may improve TPS, but it may also make requests easier to identify. Cache hits will be decided by the upstream.</div>
               </div>
+              <div class="field">
+                <span class="cap" style="display:block;color:var(--text-dim);font-size:12.5px;margin-bottom:6px" data-i18n="set.agentSessions">Pass through agent session IDs</span>
+                <div class="seg compact" id="set-agent-sessions-seg" role="group">
+                  <button type="button" data-val="false" data-i18n="set.agentSessionsOff">Off</button>
+                  <button type="button" data-val="true" data-i18n="set.agentSessionsOn">On</button>
+                </div>
+                <div class="field-hint" data-i18n="set.agentSessionsHint">When enabled, the gateway also accepts session IDs from common agent headers such as session_id, X-Claude-Code-Session-Id, or x-conversation-id when X-Session-Id is absent. X-Session-Id always wins.</div>
+              </div>
             </div>
           </div>
 
@@ -1956,6 +1964,10 @@ const I18N = {
     "set.sessionIdentityOff": "Off",
     "set.sessionIdentityOn": "On",
     "set.sessionIdentityHint": "When enabled, requests no longer send X-Session-Id or threadId. According to issue #21 reports and maintainer testing, disabling session identity may improve TPS, but it may also make requests easier to identify. Cache hits will be decided by the upstream.",
+    "set.agentSessions": "Pass through agent session IDs",
+    "set.agentSessionsOff": "Off",
+    "set.agentSessionsOn": "On",
+    "set.agentSessionsHint": "When enabled, the gateway also accepts session IDs from common agent headers such as session_id, X-Claude-Code-Session-Id, or x-conversation-id when X-Session-Id is absent. X-Session-Id always wins.",
     "set.listenerTitle": "Service listener",
     "set.listenerDesc": "Requires a service restart to take effect.",
     "set.host": "Host",
@@ -2302,6 +2314,10 @@ const I18N = {
     "set.sessionIdentityOff": "关闭",
     "set.sessionIdentityOn": "开启",
     "set.sessionIdentityHint": "开启后不再发送 X-Session-Id 和 threadId。据 issues #21 反馈及维护者实测，关闭后疑似可提升 TPS，但会带来被识别的风险。同时缓存命中将由上游自行决定。",
+    "set.agentSessions": "透传 Agent 会话 ID",
+    "set.agentSessionsOff": "关闭",
+    "set.agentSessionsOn": "开启",
+    "set.agentSessionsHint": "开启后，当请求不带 X-Session-Id 时，网关也会从常见 Agent 请求头（如 session_id、X-Claude-Code-Session-Id、x-conversation-id）读取会话 ID。X-Session-Id 始终优先。",
     "set.listenerTitle": "服务监听",
     "set.listenerDesc": "修改后需重启服务方可生效。",
     "set.host": "监听地址",
@@ -2452,6 +2468,7 @@ const state = {
   settingsZDR: "off",
   settingsMoatCredits: "passthrough",
   settingsDisableSessionIdentity: false,
+  settingsPassthruAgentSessions: false,
   editingAccount: null,
   editingAccountZDR: "inherit",
   editingAccountMoatCredits: "inherit",
@@ -4167,6 +4184,15 @@ function setSessionIdentitySeg(disabled) {
   }
 }
 
+function setAgentSessionsSeg(enabled) {
+  state.settingsPassthruAgentSessions = Boolean(enabled);
+  for (const b of document.querySelectorAll("#set-agent-sessions-seg button")) {
+    const active = (b.dataset.val === "true") === state.settingsPassthruAgentSessions;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+}
+
 function getCurrentSettingsDraft() {
   return {
     base_url: $("#set-baseurl").value.trim(),
@@ -4177,6 +4203,7 @@ function getCurrentSettingsDraft() {
     zdr: state.settingsZDR,
     moat_credits: state.settingsMoatCredits,
     disable_session_identity: state.settingsDisableSessionIdentity,
+    passthru_agent_sessions: state.settingsPassthruAgentSessions,
   };
 }
 
@@ -4193,6 +4220,7 @@ function getSettingsDirtyCount() {
   if (cur.zdr !== snap.zdr) n++;
   if (cur.moat_credits !== snap.moat_credits) n++;
   if (cur.disable_session_identity !== snap.disable_session_identity) n++;
+  if (cur.passthru_agent_sessions !== snap.passthru_agent_sessions) n++;
   return n;
 }
 
@@ -4258,6 +4286,7 @@ function applySettingsSnapshot(snap) {
   setZDRSeg(snap.zdr);
   setMoatCreditsSeg(snap.moat_credits);
   setSessionIdentitySeg(snap.disable_session_identity);
+  setAgentSessionsSeg(snap.passthru_agent_sessions);
 }
 
 function discardSettings() {
@@ -4281,6 +4310,7 @@ async function loadSettings() {
       zdr: normalizeGlobalZDR(s.zdr),
       moat_credits: normalizeGlobalMoatCredits(s.moat_credits),
       disable_session_identity: Boolean(s.disable_session_identity),
+      passthru_agent_sessions: Boolean(s.passthru_agent_sessions),
     };
     state.settingsSnapshot = snap;
     state.settingsLoaded = true;
@@ -4336,7 +4366,9 @@ async function saveSettings() {
       webui: s.webui !== undefined ? Boolean(s.webui) : body.webui,
       new_models_default: (s.new_models_default || body.new_models_default) === "hide" ? "hide" : "expose",
       zdr: s.zdr !== undefined ? normalizeGlobalZDR(s.zdr) : body.zdr,
+      moat_credits: s.moat_credits !== undefined ? normalizeGlobalMoatCredits(s.moat_credits) : body.moat_credits,
       disable_session_identity: s.disable_session_identity !== undefined ? Boolean(s.disable_session_identity) : body.disable_session_identity,
+      passthru_agent_sessions: s.passthru_agent_sessions !== undefined ? Boolean(s.passthru_agent_sessions) : body.passthru_agent_sessions,
     };
     applySettingsSnapshot(state.settingsSnapshot);
     state.restartFields = r.restart_required || [];
@@ -4519,6 +4551,8 @@ document.addEventListener("click", async e => {
   if (moatBtn) { setMoatCreditsSeg(moatBtn.dataset.val); updateSettingsDirtyUI(); return; }
   const sessionIdentityBtn = e.target.closest("#set-session-identity-seg button");
   if (sessionIdentityBtn) { setSessionIdentitySeg(sessionIdentityBtn.dataset.val === "true"); updateSettingsDirtyUI(); return; }
+  const agentSessionsBtn = e.target.closest("#set-agent-sessions-seg button");
+  if (agentSessionsBtn) { setAgentSessionsSeg(agentSessionsBtn.dataset.val === "true"); updateSettingsDirtyUI(); return; }
   const acctZdrBtn = e.target.closest("#acct-edit-zdr-seg button");
   if (acctZdrBtn) { setAccountEditZDRSeg(acctZdrBtn.dataset.val); return; }
   const acctMoatBtn = e.target.closest("#acct-edit-moat-seg button");

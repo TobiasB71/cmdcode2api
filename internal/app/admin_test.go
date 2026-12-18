@@ -591,6 +591,58 @@ func TestAdminSettingsSessionIdentity(t *testing.T) {
 	}
 }
 
+func TestAdminSettingsPassthruAgentSessions(t *testing.T) {
+	srv, _, _, cfg, _, _ := newAdminTestEnv(t)
+
+	resp, payload := adminRequest(t, srv, "GET", "/admin/api/settings", "admin-pass-123", nil)
+	if resp.StatusCode != 200 {
+		t.Fatalf("GET settings status = %d", resp.StatusCode)
+	}
+	if got := payload["passthru_agent_sessions"]; got != false {
+		t.Fatalf("initial passthru_agent_sessions = %v, want false", got)
+	}
+
+	resp, payload = adminRequest(t, srv, "PUT", "/admin/api/settings", "admin-pass-123",
+		map[string]any{"passthru_agent_sessions": true})
+	if resp.StatusCode != 200 {
+		t.Fatalf("PUT settings status = %d", resp.StatusCode)
+	}
+	settingsMap := payload["settings"].(map[string]any)
+	if got := settingsMap["passthru_agent_sessions"]; got != true {
+		t.Fatalf("updated passthru_agent_sessions = %v, want true", got)
+	}
+	if !cfg.PassthruAgentSessionsEnabled() {
+		t.Fatal("cfg.PassthruAgentSessionsEnabled() = false, want true")
+	}
+	if len(cfg.AgentSessionPassthroughHeaders()) == 0 {
+		t.Fatal("cfg agent session headers are empty after enabling passthrough")
+	}
+
+	saved, err := loadConfig(configFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !saved.PassthruAgentSessionsEnabled() {
+		t.Fatal("persisted passthru_agent_sessions = false, want true")
+	}
+
+	resp, payload = adminRequest(t, srv, "PUT", "/admin/api/settings", "admin-pass-123",
+		map[string]any{"passthru_agent_sessions": false})
+	if resp.StatusCode != 200 {
+		t.Fatalf("PUT disable false status = %d", resp.StatusCode)
+	}
+	settingsMap = payload["settings"].(map[string]any)
+	if got := settingsMap["passthru_agent_sessions"]; got != false {
+		t.Fatalf("passthru_agent_sessions after disabling = %v, want false", got)
+	}
+	if cfg.PassthruAgentSessionsEnabled() {
+		t.Fatal("cfg.PassthruAgentSessionsEnabled() = true, want false")
+	}
+	if cfg.AgentSessionPassthroughHeaders() != nil {
+		t.Fatalf("cfg agent session headers = %v after disabling, want nil", cfg.AgentSessionPassthroughHeaders())
+	}
+}
+
 func TestAdminAccountsIncludesAvailableModels(t *testing.T) {
 	srv, pool, _, _, usage, _ := newAdminTestEnv(t)
 
