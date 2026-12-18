@@ -178,7 +178,7 @@ func TestAgentSessionPassthroughConfig(t *testing.T) {
 	}
 
 	var loaded Config
-	yamlData := "passthru_agent_sessions: true\nagent_session_headers:\n  - X-My-Agent-Session\n  - x-conversation-id\n"
+	yamlData := "passthru_agent_sessions: true\nagent_session_headers:\n  - X-My-Agent-Session\n  - x-conversation-id\n  - \"X-Bad,Comma\"\n  - \"X-Bad\\nNewline\"\n  - \"X Bad Space\"\n"
 	if err := yaml.Unmarshal([]byte(yamlData), &loaded); err != nil {
 		t.Fatalf("unmarshal error: %v", err)
 	}
@@ -198,6 +198,11 @@ func TestAgentSessionPassthroughConfig(t *testing.T) {
 	for _, want := range []string{"session_id", "x-claude-code-session-id", "X-My-Agent-Session", "x-conversation-id"} {
 		if !has(want) {
 			t.Errorf("headers %v missing %q", got, want)
+		}
+	}
+	for _, bad := range []string{"X-Bad,Comma", "X-Bad\nNewline", "X Bad Space", "X-Bad"} {
+		if has(bad) {
+			t.Errorf("headers %v contain invalid name %q", got, bad)
 		}
 	}
 	seen := map[string]bool{}

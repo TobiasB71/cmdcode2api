@@ -257,7 +257,7 @@ func (c *Config) AgentSessionPassthroughHeaders() []string {
 	seen := make(map[string]bool, len(defaultAgentSessionHeaders)+len(c.AgentSessionHeaders))
 	add := func(name string) {
 		name = strings.TrimSpace(name)
-		if name == "" {
+		if !isValidHeaderName(name) {
 			return
 		}
 		key := strings.ToLower(name)

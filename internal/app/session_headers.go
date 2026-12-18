@@ -23,6 +23,27 @@ var defaultAgentSessionHeaders = []string{
 	"X-Thread-Id",
 }
 
+// isValidHeaderName reports whether name is a valid HTTP header field name
+// (an RFC 7230 token): letters, digits, and !#$%&'*+-.^_`|~ only. Names with
+// commas, whitespace, newlines, or other characters are rejected.
+func isValidHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+			continue
+		}
+		switch c {
+		case '!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~':
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 // requestSessionID returns the explicit session ID a client sent and the
 // header name it came from (empty when no header supplied one). X-Session-Id
 // always wins. Extra agent headers are checked in order only when provided.
